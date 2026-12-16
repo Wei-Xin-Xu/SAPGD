@@ -82,6 +82,11 @@ def test_output_contract(tmp_path, dataset):
     assert q.reference not in full[q.id]
     save_results(bench, full, subset, tmp_path)
     if dataset == "cirr":
+        assert read_json(tmp_path / "cirr-rankings.jsonl") == {
+            "id": q.id,
+            "recall": full[q.id],
+            "recall_subset": subset[q.id],
+        }
         for metric in ("recall", "recall_subset"):
             produced = read_json(tmp_path / f"cirr-{metric}.json")
             assert produced["metric"] == metric and produced["version"] == "rc2"

@@ -6,22 +6,28 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from sapgd.benchmarks import json_lines, read_json, validate_levels
+from sapgd.retrieve import save_cirr_jsonl
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 EXPECTED = {
     "circo-vit-l-14.json": ["26.46", "27.97", "30.51", "31.51"],
     "circo-vit-g-14.json": ["35.77", "37.13", "39.74", "40.86"],
+    "cirr-vit-g-14-recall.json": ["41.18", "70.46", "81.11", "94.89"],
+    "cirr-vit-g-14-recall_subset.json": ["75.78", "90.48", "96.17"],
     "cirr-vit-l-14-recall.json": ["30.07", "61.06", "73.06", "91.21"],
     "cirr-vit-l-14-recall_subset.json": ["67.08", "84.96", "93.37"],
 }
 CAPTIONS = {
     "circo-test": (800, 1, 8580),
     "cirr-test1": (4148, 24, 63249),
+    "fashioniq-shirt-val": (2038, 0, 24276),
+    "fashioniq-toptee-val": (1961, 0, 23538),
 }
 
 
 def test_release_checksums():
     expected = {f"predictions/{name}" for name in EXPECTED}
+    expected.add("predictions/cirr-vit-g-14.jsonl")
     expected.update(f"captions/{name}.jsonl" for name in CAPTIONS)
     for line in (DATA / "SHA256SUMS").read_text(encoding="ascii").splitlines():
         digest, path = line.split()
@@ -79,3 +85,22 @@ def test_release_inputs_and_scores():
             for k in metrics
         ]
         assert reported == expected_scores
+
+
+def test_cirr_combined_rankings(tmp_path):
+    """The analysis file must be a lossless join of the two server inputs."""
+    directory = DATA / "predictions"
+    full = read_json(directory / "cirr-vit-g-14-recall.json")
+    subset = read_json(directory / "cirr-vit-g-14-recall_subset.json")
+    captions = {row["id"] for row in json_lines(DATA / "captions/cirr-test1.jsonl")}
+    for row in json_lines(directory / "cirr-vit-g-14.jsonl"):
+        query = row["id"]
+        captions.remove(query)
+        assert row == {"id": query, "recall": full[query], "recall_subset": subset[query]}
+    assert not captions
+    for rankings in (full, subset):
+        rankings.pop("metric")
+        rankings.pop("version")
+    path = tmp_path / "cirr-rankings.jsonl"
+    save_cirr_jsonl(path, full, subset)
+    assert path.read_bytes() == (directory / "cirr-vit-g-14.jsonl").read_bytes()

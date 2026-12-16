@@ -65,6 +65,20 @@ def save_json(path: Path, obj: dict) -> None:
     print(f"Wrote {path}")
 
 
+def save_cirr_jsonl(path: Path, full: dict, subset: dict) -> None:
+    """Join the two CIRR passes by pair ID for local analysis."""
+    if full.keys() != subset.keys():
+        raise ValueError("CIRR ranking IDs do not match")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    tmp = path.with_suffix(".jsonl.tmp")
+    with tmp.open("w", encoding="utf-8", newline="\n") as stream:
+        for key in sorted(full, key=int):
+            row = {"id": key, "recall": full[key], "recall_subset": subset[key]}
+            stream.write(json.dumps(row, separators=(",", ":")) + "\n")
+    tmp.replace(path)
+    print(f"Wrote {path}")
+
+
 def save_results(bench: Benchmark, full: dict, subset: dict, output: Path) -> None:
     if set(full) != {q.id for q in bench.queries}:
         raise ValueError("Incomplete rankings")
@@ -75,6 +89,7 @@ def save_results(bench: Benchmark, full: dict, subset: dict, output: Path) -> No
             save_json(
                 output / f"cirr-{metric}.json", {"version": "rc2", "metric": metric, **predictions}
             )
+        save_cirr_jsonl(output / "cirr-rankings.jsonl", full, subset)
     elif bench.name == "circo":
         save_json(output / "circo-test.json", full)
     else:
@@ -125,7 +140,11 @@ def main() -> None:
         "settings": asdict(SETTINGS[bench.name]),
         "shared_subset_query": args.shared_subset_query,
     }
-    bind_run(target / f"{bench.tag}-run.json", metadata, list(target.glob(f"{bench.tag}-*.json")))
+    bind_run(
+        target / f"{bench.tag}-run.json",
+        metadata,
+        [p for p in target.glob(f"{bench.tag}-*") if p.suffix in {".json", ".jsonl"}],
+    )
     model, tokenizer = load_clip(args.backbone, args.device)
     gallery = gallery_vectors(bench, model, args.backbone, args.device, args.cache, args.batch_size)
 

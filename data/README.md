@@ -2,7 +2,7 @@
 
 [Run retrieval](../README.md#run-retrieval) · [Caption schema](../docs/reproduction.md#caption-format) · [Official scores](scores.json) · [SHA-256](SHA256SUMS)
 
-The prediction files below were submitted to the official test servers. Each score matches the corresponding main-table entry at the reported precision. An **archived** file preserves the historical rankings byte for byte. A **recomputed** file was produced from the saved captions and gallery features during release verification. All scores are percentages.
+The six JSON files listed in the CIRCO and CIRR tables were submitted to the official test servers. Each score matches the corresponding main-table entry at the reported precision. An **archived** file preserves the historical rankings byte for byte. A **recomputed** file was produced from the saved captions and gallery features during release verification. All scores are percentages.
 
 ## CIRCO test
 
@@ -19,8 +19,12 @@ Each JSON object maps 800 query IDs to 50 ranked image IDs. To recheck a file, u
 |:--|:--|:--|:--|
 | [ViT-L/14 full](predictions/cirr-vit-l-14-recall.json) | Archived | R@1, 5, 10, 50 | 30.072 / 61.060 / 73.060 / 91.205 |
 | [ViT-L/14 subset](predictions/cirr-vit-l-14-recall_subset.json) | Recomputed | Subset R@1, 2, 3 | 67.084 / 84.964 / 93.373 |
+| [ViT-G/14 full](predictions/cirr-vit-g-14-recall.json) | Recomputed | R@1, 5, 10, 50 | 41.181 / 70.458 / 81.108 / 94.892 |
+| [ViT-G/14 subset](predictions/cirr-vit-g-14-recall_subset.json) | Recomputed | Subset R@1, 2, 3 | 75.783 / 90.482 / 96.169 |
 
 Use the [CIRR evaluator](https://cirr.zheyuanliu.me/evaluate) twice per backbone. The full ranking contains 50 images for each of 4,148 queries. The subset ranking contains three group members per query. Keep the `rc2` header and the appropriate `metric` in both files. The table preserves the server's three decimal places. For comparison with the manuscript, round the displayed values to two places using decimal half-up rounding.
+
+For local analysis, the [combined ViT-G/14 JSONL](predictions/cirr-vit-g-14.jsonl) joins both rankings by query. Each line contains `id`, `recall` (50 image IDs) and `recall_subset` (three IDs). Match `id` to the [caption JSONL](captions/cirr-test1.jsonl) to inspect the original and edited text for that query. Submit only the two JSON files to the server.
 
 ## Caption pyramids
 
@@ -30,14 +34,19 @@ Each UTF-8 JSONL record contains a query ID, a reference image ID, six original 
 |:--|--:|--:|--:|
 | [CIRCO test](captions/circo-test.jsonl) | 800 | 8,580 | 1 |
 | [CIRR test1](captions/cirr-test1.jsonl) | 4,148 | 63,249 | 24 |
+| [FashionIQ shirt](captions/fashioniq-shirt-val.jsonl) | 2,038 | 24,276 | 0 |
+| [FashionIQ toptee](captions/fashioniq-toptee-val.jsonl) | 1,961 | 23,538 | 0 |
+
+The dress split is omitted because its archived captions have yet to reproduce both reported cutoffs. The retrieval code supports all three categories.
 
 ### How the inputs were checked
 
-- **CIRCO** · Re-encoding the six original and six edited captions with ViT-L/14 and using the archived gallery reproduced the first result for all 800 queries. Of 40,000 ranked positions, 39,970 matched the archived file. The [official evaluator](https://circo.micc.unifi.it/evaluation) returned the same four mAP values for the newly computed rankings.
-- **CIRR** · The source array had 4,655 rows. The historical loader kept the last occurrence of each pair ID. The resulting 4,148 queries were checked against the official references, edit instructions and groups. With ViT-L/14, 207,175 of 207,400 full-gallery positions matched the archived file. The separate subset pass reproduced all three reported scores.
+- **CIRCO** · Re-encoding the six original and six edited captions with ViT-L/14 and using the archived gallery reproduced the first result for all 800 queries. Of 40,000 ranked positions, 39,970 matched the archived file. The [official evaluator](https://circo.micc.unifi.it/evaluation) returned the same four mAP values for the newly computed ViT-L/14 rankings. With ViT-G/14, all 800 first results and 39,959 of 40,000 positions matched. The four ViT-G/14 scores above are for the archived submission. The recomputed ViT-G/14 ranking was compared locally only.
+- **CIRR** · The source array had 4,655 rows. The historical loader kept the last occurrence of each pair ID. The resulting 4,148 queries were checked against the official references, edit instructions and groups. With ViT-L/14, 207,175 of 207,400 full-gallery positions matched the archived file. A second full-gallery submission of the recomputed file reproduced all five server scores at three decimal places. The separate subset pass reproduced all three reported scores. The ViT-G/14 files are the exact outputs of the two new passes. Their seven main-table scores were verified on the server.
+- **FashionIQ** · With the saved gallery and re-encoded ViT-L/14 captions, shirt yielded 697 and 1,060 hits at ranks 10 and 50 (34.20% and 52.01%). Toptee yielded 649 and 1,054 hits (33.10% and 53.75%).
 - **Missing edits** · For the two test splits, use `--allow-empty-edits` to encode historical blanks as empty strings. No replacement captions were generated.
 
-These comparisons use the saved gallery features and newly encoded text. They do not establish byte-for-byte reproducibility from fresh caption generation. The ranking files are in the JSON format accepted by the servers. The caption files are retrieval inputs.
+These comparisons use the saved gallery features and newly encoded text. They do not establish byte-for-byte reproducibility from fresh caption generation. The caption files are retrieval inputs.
 
 ## Local checks
 

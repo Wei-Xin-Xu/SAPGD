@@ -47,7 +47,7 @@ The official evaluator reproduced all four scores for each archived file. Downlo
 
 ### CIRR test
 
-[Download verified CIRR rankings](data/README.md#cirr-test1). The evaluator accepts separate files for the full gallery and the subset.
+[Download verified CIRR rankings](data/README.md#cirr-test1). For ViT-G/14, use the [combined JSONL](data/predictions/cirr-vit-g-14.jsonl) for analysis or submit the [full](data/predictions/cirr-vit-g-14-recall.json) and [subset](data/predictions/cirr-vit-g-14-recall_subset.json) JSON files separately. Both rankings were rebuilt from the [six-level captions](data/captions/cirr-test1.jsonl) and checked on the official evaluator.
 
 | Backbone | R@1 | R@5 | R@10 | R@50 | Subset R@1 | Subset R@2 | Subset R@3 |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -56,7 +56,7 @@ The official evaluator reproduced all four scores for each archived file. Downlo
 
 ### FashionIQ validation
 
-Each pair gives Recall@10 and Recall@50. The average weights all three categories equally.
+Each pair gives Recall@10 and Recall@50. The average weights all three categories equally. The [caption inventory](data/README.md#caption-pyramids) lists the splits whose archived inputs reproduced the reported results.
 
 | Backbone | Shirt | Dress | Toptee | Average |
 |:--|:--:|:--:|:--:|:--:|
@@ -244,6 +244,27 @@ python -m sapgd.check --dataset circo --root data/CIRCO \
 python -m sapgd.check --dataset cirr --root data/CIRR \
   --predictions "$RUN/$BACKBONE/cirr-recall.json" \
                 "$RUN/$BACKBONE/cirr-recall_subset.json"
+```
+
+The same command in step 4 also writes `cirr-rankings.jsonl`. Match its `id` with the caption file to inspect a query, the six pairs of captions and both rankings. For example, run the following from the repository root to read the first pair in the released G file.
+
+```bash
+python - <<'PY'
+import json
+from pathlib import Path
+
+data = Path("data")
+with (data / "predictions/cirr-vit-g-14.jsonl").open(encoding="utf-8") as stream:
+    result = json.loads(next(stream))
+with (data / "captions/cirr-test1.jsonl").open(encoding="utf-8") as stream:
+    row = next(r for r in map(json.loads, stream) if r["id"] == result["id"])
+print(row["id"], row["reference"])
+for level, before, after in zip(
+    ("full", "L-4", "L-3", "L-2", "L-1", "L-0"), row["original"], row["edited"]
+):
+    print(level, before, "->", after)
+print(result["recall"][:5], result["recall_subset"])
+PY
 ```
 
 **FashionIQ validation** · Each retrieval writes `fashioniq-<category>-rankings.json` and `fashioniq-<category>-metrics.json`. Compute the unweighted category means after running shirt, dress and toptee with the same backbone. The command averages full-precision Recall@10 and Recall@50 before rounding.
