@@ -114,13 +114,18 @@ def denoise(query: Tensor, negatives: Tensor, step: float) -> Tensor:
     return F.normalize(update, dim=0)
 
 
-def rank(query: Tensor, gallery: Tensor, reference: int, cfg: Settings) -> Tensor:
-    """Return scores for the complete gallery. The reference cannot be retrieved."""
+def refine(query: Tensor, gallery: Tensor, reference: int, cfg: Settings) -> Tensor:
+    """Mine intermediate negatives and apply one geodesic update."""
     scores = query @ gallery.T
     if cfg.exclude_reference_during_mining:
         scores[reference] = -torch.inf
     chosen = mine(scores, gallery.shape[1])
-    refined = denoise(query, gallery[chosen], cfg.step)
+    return denoise(query, gallery[chosen], cfg.step)
+
+
+def rank(query: Tensor, gallery: Tensor, reference: int, cfg: Settings) -> Tensor:
+    """Return scores for the complete gallery. The reference cannot be retrieved."""
+    refined = refine(query, gallery, reference, cfg)
     final = refined @ gallery.T
     final[reference] = -torch.inf
     return final

@@ -20,6 +20,7 @@ EXPECTED = {
 CAPTIONS = {
     "circo-test": (800, 1, 8580),
     "cirr-test1": (4148, 24, 63249),
+    "fashioniq-dress-val": (2017, 0, 0),
     "fashioniq-shirt-val": (2038, 0, 24276),
     "fashioniq-toptee-val": (1961, 0, 23538),
 }
@@ -28,6 +29,7 @@ CAPTIONS = {
 def test_release_checksums():
     expected = {f"predictions/{name}" for name in EXPECTED}
     expected.add("predictions/cirr-vit-g-14.jsonl")
+    expected.add("fashioniq-validation.json")
     expected.update(f"captions/{name}.jsonl" for name in CAPTIONS)
     for line in (DATA / "SHA256SUMS").read_text(encoding="ascii").splitlines():
         digest, path = line.split()
@@ -51,6 +53,9 @@ def test_release_inputs_and_scores():
             refs[row["id"]] = row["reference"]
             validate_levels(row, allow_empty=bool(counts[1]))
             empty += sum(not s.strip() for s in row["edited"])
+            assert len(row["noise_tables"]) == 6
+            if name == "fashioniq-dress-val":
+                assert row["noise_tables"] == [None] * 6
             for table in row["noise_tables"]:
                 for entry in table or []:
                     assert set(entry) <= {"span", "action", "reason"}
@@ -104,3 +109,26 @@ def test_cirr_combined_rankings(tmp_path):
     path = tmp_path / "cirr-rankings.jsonl"
     save_cirr_jsonl(path, full, subset)
     assert path.read_bytes() == (directory / "cirr-vit-g-14.jsonl").read_bytes()
+
+
+def test_fashioniq_caption_hits():
+    """Check raw hit counts against Table II before and after macro averaging."""
+    counts = read_json(DATA / "fashioniq-validation.json")
+    expected = {
+        "L": [(34.20, 52.01), (25.63, 47.15), (33.10, 53.75), (30.98, 50.97)],
+        "G": [(47.35, 65.80), (43.33, 65.00), (52.63, 72.77), (47.77, 67.86)],
+    }
+    assert set(counts) == {"shirt", "dress", "toptee"}
+    for model, paper in expected.items():
+        values = []
+        for category in ("shirt", "dress", "toptee"):
+            item = counts[category]
+            tag = f"fashioniq-{category}-val"
+            assert item["captions"] == f"{tag}.jsonl"
+            caption = DATA / "captions" / item["captions"]
+            assert hashlib.sha256(caption.read_bytes()).hexdigest() == item["sha256"]
+            n = item["queries"]
+            assert n == CAPTIONS[tag][0]
+            values.append(tuple(100 * item[model][f"hits@{k}"] / n for k in (10, 50)))
+        values.append(tuple(sum(group) / 3 for group in zip(*values)))
+        assert [tuple(round(v, 2) for v in pair) for pair in values] == paper

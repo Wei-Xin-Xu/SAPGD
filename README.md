@@ -56,7 +56,7 @@ The official evaluator reproduced all four scores for each archived file. Downlo
 
 ### FashionIQ validation
 
-Each pair gives Recall@10 and Recall@50. The average weights all three categories equally. The [caption inventory](data/README.md#caption-pyramids) lists the splits whose archived inputs reproduced the reported results.
+Each pair gives Recall@10 and Recall@50. The average weights all three categories equally. Download [shirt](data/captions/fashioniq-shirt-val.jsonl), [dress](data/captions/fashioniq-dress-val.jsonl) and [toptee](data/captions/fashioniq-toptee-val.jsonl) captions. See the [hit counts and tie handling](data/README.md#fashioniq-validation) for both backbones.
 
 | Backbone | Shirt | Dress | Toptee | Average |
 |:--|:--:|:--:|:--:|:--:|
@@ -267,7 +267,7 @@ print(result["recall"][:5], result["recall_subset"])
 PY
 ```
 
-**FashionIQ validation** · Each retrieval writes `fashioniq-<category>-rankings.json` and `fashioniq-<category>-metrics.json`. Compute the unweighted category means after running shirt, dress and toptee with the same backbone. The command averages full-precision Recall@10 and Recall@50 before rounding.
+**FashionIQ validation** · Each retrieval writes `fashioniq-<category>-rankings.json` and `fashioniq-<category>-metrics.json`. Compute the unweighted category means after running shirt, dress and toptee with the same backbone. The command averages full-precision Recall@10 and Recall@50 before rounding. Preserve the gallery order and use the full CPU distance sort. Ties at rank 10 can affect dress scores on different platforms.
 
 ```bash
 python -m sapgd.fashioniq "$RUN/$BACKBONE"

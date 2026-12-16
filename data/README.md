@@ -35,18 +35,33 @@ Each UTF-8 JSONL record contains a query ID, a reference image ID, six original 
 | [CIRCO test](captions/circo-test.jsonl) | 800 | 8,580 | 1 |
 | [CIRR test1](captions/cirr-test1.jsonl) | 4,148 | 63,249 | 24 |
 | [FashionIQ shirt](captions/fashioniq-shirt-val.jsonl) | 2,038 | 24,276 | 0 |
+| [FashionIQ dress](captions/fashioniq-dress-val.jsonl) | 2,017 | 0 | 0 |
 | [FashionIQ toptee](captions/fashioniq-toptee-val.jsonl) | 1,961 | 23,538 | 0 |
 
-The dress split is omitted because its archived captions have yet to reproduce both reported cutoffs. The retrieval code supports all three categories.
+The dress archive contains all six original descriptions and six revisions per query. It has no separate span annotations, so its six `noise_tables` entries are null. The caption text is unchanged.
 
 ### How the inputs were checked
 
 - **CIRCO** · Re-encoding the six original and six edited captions with ViT-L/14 and using the archived gallery reproduced the first result for all 800 queries. Of 40,000 ranked positions, 39,970 matched the archived file. The [official evaluator](https://circo.micc.unifi.it/evaluation) returned the same four mAP values for the newly computed ViT-L/14 rankings. With ViT-G/14, all 800 first results and 39,959 of 40,000 positions matched. The four ViT-G/14 scores above are for the archived submission. The recomputed ViT-G/14 ranking was compared locally only.
 - **CIRR** · The source array had 4,655 rows. The historical loader kept the last occurrence of each pair ID. The resulting 4,148 queries were checked against the official references, edit instructions and groups. With ViT-L/14, 207,175 of 207,400 full-gallery positions matched the archived file. A second full-gallery submission of the recomputed file reproduced all five server scores at three decimal places. The separate subset pass reproduced all three reported scores. The ViT-G/14 files are the exact outputs of the two new passes. Their seven main-table scores were verified on the server.
-- **FashionIQ** · With the saved gallery and re-encoded ViT-L/14 captions, shirt yielded 697 and 1,060 hits at ranks 10 and 50 (34.20% and 52.01%). Toptee yielded 649 and 1,054 hits (33.10% and 53.75%).
 - **Missing edits** · For the two test splits, use `--allow-empty-edits` to encode historical blanks as empty strings. No replacement captions were generated.
 
 These comparisons use the saved gallery features and newly encoded text. They do not establish byte-for-byte reproducibility from fresh caption generation. The caption files are retrieval inputs.
+
+## FashionIQ validation
+
+We re-encoded the original and edited captions from the three files above with both backbones and ranked the saved galleries. Each category and both macro averages match Table II at two decimal places. The [validation counts](fashioniq-validation.json) include a SHA-256 digest for each input.
+
+| Backbone | Category | Hits at 10 | R@10 (%) | Hits at 50 | R@50 (%) |
+|:--|:--|--:|--:|--:|--:|
+| ViT-L/14 | shirt | 697 / 2,038 | 34.20 | 1,060 / 2,038 | 52.01 |
+| ViT-L/14 | dress | 517 / 2,017 | 25.63 | 951 / 2,017 | 47.15 |
+| ViT-L/14 | toptee | 649 / 1,961 | 33.10 | 1,054 / 1,961 | 53.75 |
+| ViT-G/14 | shirt | 965 / 2,038 | 47.35 | 1,341 / 2,038 | 65.80 |
+| ViT-G/14 | dress | 874 / 2,017 | 43.33 | 1,311 / 2,017 | 65.00 |
+| ViT-G/14 | toptee | 1,032 / 1,961 | 52.63 | 1,427 / 1,961 | 72.77 |
+
+The archived evaluation script sorts the full CPU distance matrix with `torch.argsort(1 - similarity, dim=-1)`. Different gallery IDs can have identical embeddings. In the dress split, ties span rank 10 for query 1980 with L and for queries 311, 1077 and 1980 with G. The verification used GNU libstdc++ 11 `std::sort` on the recomputed distances, consistent with the [PyTorch 2.1 CPU sort implementation](https://github.com/pytorch/pytorch/blob/v2.1.0/aten/src/ATen/native/cpu/SortingKernel.cpp). The original gallery order is essential. The default [argsort](https://docs.pytorch.org/docs/stable/generated/torch.argsort.html) may order ties differently across platforms.
 
 ## Local checks
 

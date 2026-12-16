@@ -133,7 +133,7 @@ The first run reads all gallery images. Later runs reuse the `.npz` files under 
 
 - **CIRCO test** has 800 queries. The output is one JSON object mapping query IDs to 50 ranked image IDs each. The 220-query validation split is separate.
 - **CIRR test1** has 4,148 pairs. The full-gallery file contains 50 image IDs per pair. The subset file contains 3. The files have different `metric` fields and both use `version` equal to `rc2`.
-- **FashionIQ validation** has 2,038 shirt, 2,017 dress and 1,961 toptee queries. For each cutoff, take the arithmetic mean of the three category recalls. Run `python -m sapgd.fashioniq outputs/L` after all three categories have finished to average before rounding.
+- **FashionIQ validation** has 2,038 shirt, 2,017 dress and 1,961 toptee queries. For each cutoff, take the arithmetic mean of the three category recalls. Run `python -m sapgd.fashioniq outputs/L` after all three categories have finished to average before rounding. For a comparison with the main table, preserve the validation gallery order. The archived script used the full CPU distance sort. See [the exact hit counts and tied queries](../data/README.md#fashioniq-validation).
 
 The package writes local files only. For hidden test labels, use the official links in the [evaluation table](../README.md#evaluation). Upload the prediction JSON files only. The caption JSONL files are inputs to retrieval.
 

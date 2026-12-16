@@ -14,7 +14,7 @@ from sapgd.benchmarks import LEVELS, load_benchmark, load_levels, read_json
 from sapgd.convert import convert
 from sapgd.encoders import encode_text, gallery_vectors, sentence_chunks, target_pad
 from sapgd.generate import generate_levels, read_descriptions
-from sapgd.retrieve import retrieve, save_results
+from sapgd.retrieve import fashioniq_order, retrieve, save_results
 
 
 def write(path: Path, value):
@@ -212,3 +212,17 @@ def test_gallery_cache_guards_and_padding(tmp_path):
     np.savez(f, config=f.stem, names=list(reversed(bench.images)), vectors=np.ones((64, 2)))
     with pytest.raises(ValueError, match="Stale"):
         gallery_vectors(bench, None, "L", "cpu", tmp_path, 8)
+
+
+def test_fashioniq_sorts_all_distances_with_ties(monkeypatch):
+    """Use the reference CPU operation without assuming a platform-specific tie order."""
+    monkeypatch.setattr("sapgd.retrieve.refine", lambda query, *args: query)
+    gallery = torch.eye(64)
+    gallery[1:15] = gallery[0].clone()
+    queries = gallery[[0, 16]]
+    similarity = queries @ gallery.T
+    similarity[0, 0] = similarity[1, 16] = -1.0
+    expected = torch.argsort(1 - similarity, dim=-1)[:, :50]
+    actual = fashioniq_order(queries, gallery, [0, 16])
+    assert torch.equal(actual, expected)
+    assert 0 not in actual[0] and 16 not in actual[1]

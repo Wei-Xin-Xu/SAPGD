@@ -8,11 +8,29 @@ from dataclasses import asdict
 from pathlib import Path
 
 import torch
+from torch.nn import functional as F
 
 from .benchmarks import Benchmark, dataset_arguments, load_benchmark, load_levels
 from .encoders import BACKBONES, encode_text, gallery_vectors, load_clip
-from .method import SETTINGS, compose, rank, word_count
+from .method import SETTINGS, compose, rank, refine, word_count
 from .provenance import bind_run, checksum, split_digest
+
+
+def fashioniq_order(
+    queries: torch.Tensor, gallery: torch.Tensor, references: list[int]
+) -> torch.Tensor:
+    """Preserve the validation script's CPU distance sort, including tied scores."""
+    cfg = SETTINGS["fashioniq"]
+    if len(queries) != len(references):
+        raise ValueError("Each query needs a reference index")
+    gallery = gallery.float().cpu()
+    queries = F.normalize(queries.float(), dim=-1).cpu()
+    refined = torch.stack([refine(q, gallery, ref, cfg) for q, ref in zip(queries, references)])
+    similarity = refined @ gallery.T
+    similarity[torch.arange(len(references)), references] = -1.0
+    # Different gallery IDs can have identical vectors. Partial selection can
+    # change which of those IDs appears at rank 10 in the dress split.
+    return torch.argsort(1 - similarity, dim=-1)[:, :50]
 
 
 @torch.inference_mode()
@@ -31,6 +49,7 @@ def retrieve(
     if len(names) != len(gallery) or len(names) < 51:
         raise ValueError("Expected one vector per gallery item and at least 51 images")
     full, subset = {}, {}
+    fashion_queries, references = [], []
     for i, q in enumerate(bench.queries, start=1):
         record = levels[q.id]
         text = text_encoder(record["original"] + record["edited"])
@@ -39,9 +58,13 @@ def retrieve(
         ref = positions[q.reference]
         args = (gallery[ref], original, edited, lengths, cfg)
         query = compose(*args)
-        scores = rank(query, gallery, ref, cfg)
-        ids = scores.topk(50).indices.tolist()
-        full[q.id] = [names[j] for j in ids]
+        if bench.name == "fashioniq":
+            fashion_queries.append(query)
+            references.append(ref)
+        else:
+            scores = rank(query, gallery, ref, cfg)
+            ids = scores.topk(50).indices.tolist()
+            full[q.id] = [names[j] for j in ids]
 
         if bench.name == "cirr":
             # Mine over the full gallery for both passes, then restrict the second ranking.
@@ -52,7 +75,12 @@ def retrieve(
             best = scores[members].topk(3).indices.tolist()
             subset[q.id] = [names[members[j]] for j in best]
         if i % 100 == 0:
-            print(f"Ranked {i} / {len(bench.queries)} queries", flush=True)
+            stage = "Composed" if fashion_queries else "Ranked"
+            print(f"{stage} {i} / {len(bench.queries)} queries", flush=True)
+    if fashion_queries:
+        indices = fashioniq_order(torch.stack(fashion_queries), gallery, references)
+        for q, ids in zip(bench.queries, indices.tolist()):
+            full[q.id] = [names[j] for j in ids]
     return full, subset
 
 

@@ -1,0 +1,41 @@
+{
+  "shirt": {
+    "captions": "fashioniq-shirt-val.jsonl",
+    "sha256": "eac93f4e9a7f0bb17b6c55619dd2892c99e7d7878e0dfd9f999af6eecb29fba0",
+    "queries": 2038,
+    "L": {
+      "hits@10": 697,
+      "hits@50": 1060
+    },
+    "G": {
+      "hits@10": 965,
+      "hits@50": 1341
+    }
+  },
+  "dress": {
+    "captions": "fashioniq-dress-val.jsonl",
+    "sha256": "dc2e35d7cc74931e599995e1a8a2938856bbfb9d7b0364f01e742788493f0d63",
+    "queries": 2017,
+    "L": {
+      "hits@10": 517,
+      "hits@50": 951
+    },
+    "G": {
+      "hits@10": 874,
+      "hits@50": 1311
+    }
+  },
+  "toptee": {
+    "captions": "fashioniq-toptee-val.jsonl",
+    "sha256": "fca3b5c1aaccd1fd86ff6de74ee7d57969ba383e436f405465e1ff2b23e4187b",
+    "queries": 1961,
+    "L": {
+      "hits@10": 649,
+      "hits@50": 1054
+    },
+    "G": {
+      "hits@10": 1032,
+      "hits@50": 1427
+    }
+  }
+}
