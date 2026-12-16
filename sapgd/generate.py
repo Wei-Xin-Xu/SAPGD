@@ -15,6 +15,7 @@ from .benchmarks import (
     load_levels,
     validate_levels,
 )
+from .provenance import bind_generation
 
 PROMPTS = {
     "circo": "Write a detailed description. Don't describe something that isn't in the picture.",
@@ -32,10 +33,10 @@ PROMPTS = {
 ABSTRACT = """Create five shorter English descriptions by successively deleting details.
 Keep only facts in the supplied source. Use the previous level for each next step.
 1. Remove brands, models, material names and finishes.
-2. Remove colors and lighting details.
-3. Remove exact sizes, orientation, counts and secondary objects.
-4. Retain the subject, action or defining attribute and a brief location or time cue.
-5. Keep a discriminative phrase with the subject and the same action or attribute.
+2. Remove colors, lighting and time-of-day cues.
+3. Remove measurements, orientation angles, counts and other numeric qualifiers.
+4. Drop secondary objects and peripheral details while preserving the subject.
+5. Keep the subject class, key action or attribute and a brief setting if relevant.
 Return a JSON object with a single key "levels" containing five strings in this order."""
 
 EDIT = """Revise a reference caption to satisfy the modification. Keep unaffected details.
@@ -46,13 +47,13 @@ Return one JSON object with "noise_table" (a list of span, action and reason rec
 and "revised_caption" (a single English string)."""
 
 # The example shows how an increasingly general description still identifies the subject.
-EXAMPLE_SOURCE = "A red ceramic teapot sits on the left side of a table in a sunlit kitchen."
+EXAMPLE_SOURCE = "A red ceramic teapot sits beside two cups on a tray in a sunlit kitchen."
 EXAMPLE_LEVELS = [
-    "A red teapot sits on the left side of a table in a sunlit kitchen.",
-    "A teapot sits on the left side of a table in a kitchen.",
-    "A teapot sits on a table in a kitchen.",
+    "A red teapot sits beside two cups on a tray in a sunlit kitchen.",
+    "A teapot sits beside two cups on a tray in a kitchen.",
+    "A teapot sits beside cups on a tray in a kitchen.",
+    "A teapot sits on a tray in a kitchen.",
     "A teapot sits in a kitchen.",
-    "A teapot sits.",
 ]
 
 
@@ -70,6 +71,7 @@ def generate_levels(query: Query, source: str, complete) -> dict:
         raise ValueError(f"The language model returned malformed levels for {query.id}")
     original = [source, *levels]
     edited = []
+    tables = []
     example = (
         {"caption": EXAMPLE_SOURCE, "modification": "make the teapot blue"},
         {
@@ -82,7 +84,10 @@ def generate_levels(query: Query, source: str, complete) -> dict:
     for caption in original:
         result = complete(EDIT, {"caption": caption, "modification": query.edit}, example)
         edited.append(result["revised_caption"])
+        tables.append(result.get("noise_table"))
     item = {"id": query.id, "reference": query.reference, "original": original, "edited": edited}
+    if any(t is not None for t in tables):
+        item["noise_tables"] = tables
     validate_levels(item)
     return item
 
@@ -115,6 +120,7 @@ def describe(bench: Benchmark, path: Path, device: str, limit: int | None):
     from lavis.models import load_model_and_preprocess
     from PIL import Image
 
+    bind_generation(path, bench, "describe", "blip2_vicuna_instruct/vicuna7b")
     done = read_descriptions(path, bench) if path.exists() else {}
     refs = dict.fromkeys(q.reference for q in bench.queries if q.reference not in done)
     pending = list(refs)[:limit]
@@ -148,7 +154,11 @@ def edit(bench: Benchmark, source: Path, output: Path, model: str, limit: int | 
     from openai import OpenAI
 
     descriptions = read_descriptions(source, bench)
+    bind_generation(output, bench, "edit", model)
     done = load_levels(output, bench, partial=True) if output.exists() else {}
+    for row in done.values():
+        if row["original"][0] != descriptions.get(row["reference"]):
+            raise ValueError("A reference description changed. Choose a new --output.")
     pending = [q for q in bench.queries if q.id not in done][:limit]
     if not pending:
         return

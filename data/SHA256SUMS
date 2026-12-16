@@ -1,0 +1,6 @@
+a3c2380ba8c252ab9c61a87af58c9716e2737205beade26c8bc8f51454b3908b  captions/circo-test.jsonl
+733dfcbdb1afa540a52ad703d240d7945b181a4ccee154ddeb1eb9b7bb32d43d  captions/cirr-test1.jsonl
+cd49162d92d4a749688f767f6dabcfa2ea1449af20599a5725ac079ca453c3c1  predictions/circo-vit-g-14.json
+aa59f35428c56101aa319e0dd9c0c05e59cebc996e121e75dd2cfb05946974eb  predictions/circo-vit-l-14.json
+e36ee5f5dc5d34de69201d8c325dadf02023187921458f6c5cb8b46943753a4d  predictions/cirr-vit-l-14-recall.json
+f49d57c077a44281b7ef208dda79902349b0aaa66f9300d577b5f1100c8b2ab0  predictions/cirr-vit-l-14-recall_subset.json

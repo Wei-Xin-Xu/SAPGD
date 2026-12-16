@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import torch
@@ -11,6 +12,7 @@ import torch
 from .benchmarks import Benchmark, dataset_arguments, load_benchmark, load_levels
 from .encoders import BACKBONES, encode_text, gallery_vectors, load_clip
 from .method import SETTINGS, compose, rank, word_count
+from .provenance import bind_run, checksum, split_digest
 
 
 @torch.inference_mode()
@@ -111,6 +113,19 @@ def main() -> None:
         parser.error("--shared-subset-query applies only to CIRR")
     bench = load_benchmark(args.dataset, args.root, args.category)
     records = load_levels(args.captions, bench, allow_empty=args.allow_empty_edits)
+    target = args.output / args.backbone
+    if args.shared_subset_query:
+        target = target / "shared-query"
+    metadata = {
+        "dataset": bench.tag,
+        "split_sha256": split_digest(bench),
+        "captions_sha256": checksum(args.captions),
+        "backbone": args.backbone,
+        "encoder": list(BACKBONES[args.backbone]),
+        "settings": asdict(SETTINGS[bench.name]),
+        "shared_subset_query": args.shared_subset_query,
+    }
+    bind_run(target / f"{bench.tag}-run.json", metadata, list(target.glob(f"{bench.tag}-*.json")))
     model, tokenizer = load_clip(args.backbone, args.device)
     gallery = gallery_vectors(bench, model, args.backbone, args.device, args.cache, args.batch_size)
 
@@ -120,9 +135,6 @@ def main() -> None:
     full, subset = retrieve(
         bench, records, gallery, encoder, shared_subset_query=args.shared_subset_query
     )
-    target = args.output / args.backbone
-    if args.shared_subset_query:
-        target = target / "shared-query"
     save_results(bench, full, subset, target)
 
 

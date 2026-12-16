@@ -28,7 +28,7 @@ data/
     └── fashioniq-<category>-val.jsonl
 ```
 
-The split maps determine the gallery. Each CIRR image path is relative to the CIRR root. The FashionIQ loader expects PNG files. The caption files are intermediate model outputs. Create them with either of the two workflows below.
+The split maps determine the gallery. Each CIRR image path is relative to the CIRR root. The FashionIQ loader expects PNG files. Check the [caption inventory](../data/README.md#caption-pyramids) for available files. The tree shows expected input paths for all benchmarks. To use them, go directly to the [retrieval commands](../README.md#getting-started). For CIRCO and CIRR, keep `--allow-empty-edits` to preserve the blank edits in the archive. The two optional workflows below write to separate paths so you can compare new captions with the archived files.
 
 ### Caption format
 
@@ -44,6 +44,8 @@ Store one UTF-8 JSON object per line. Both arrays go from the most detailed leve
 | `reference` | Gallery identifier of the reference image |
 | `original` | The detailed caption and five abstractions, ordered `full`, `L-4`, `L-3`, `L-2`, `L-1`, `L-0` |
 | `edited` | One edited caption for each original, in matching order |
+
+The optional `noise_tables` field stores six lists in the same order. A list contains the saved span, reason and action when available. An empty list means that the editor recorded no changes. A null entry means that the archive has no table for that level. Retrieval only uses the original and edited text.
 
 A reference image may appear in several queries. The loader checks both the query ID and the reference ID. It rejects repeated IDs, missing queries, mismatched references and malformed levels.
 
@@ -72,7 +74,7 @@ Install the optional language-model client. Configure `OPENAI_API_KEY` in the cu
 python -m pip install -e ".[editing]"
 python -m sapgd.generate edit --dataset circo --root data/CIRCO \
   --descriptions data/captions/circo-descriptions.jsonl \
-  --output data/captions/circo-test.jsonl --model gpt-4o --limit 1
+  --output data/captions/circo-regenerated.jsonl --model gpt-4o --limit 1
 ```
 
 Rerun without `--limit 1` to finish the split. Each command skips completed records in its output file. Use a fresh file when changing the model, prompts or split. If a request fails midway through a query, the next run restarts that query. For CIRR use `--dataset cirr --root data/CIRR`. For FashionIQ add the category, for example `--dataset fashioniq --root data/FashionIQ --category dress`.
@@ -85,12 +87,22 @@ If you already have enriched annotations, convert them without model inference o
 
 ```bash
 python -m sapgd.convert --dataset circo --root data/CIRCO \
-  --input data/enriched/circo.json --output data/captions/circo-test.jsonl
+  --input data/enriched/circo.json --output data/captions/circo-converted.jsonl --save-edits
 ```
 
-Each enriched row must retain the native query fields and supply `blip2_caption_InstructBLIP`, `gpt4o_5levels` and `noise_fix`. For each level, `noise_fix[level]["revised_caption"]` holds the edited caption. The converter verifies the reference, requested edit, and any group or target against the official split. It exports only the four fields in the compact schema.
+Each enriched row must retain the native query fields and supply `blip2_caption_InstructBLIP`, `gpt4o_5levels` and `noise_fix`. For each level, `noise_fix[level]["revised_caption"]` holds the edited caption. The converter verifies the reference, requested edit, and any group or target against the official split. Use `--save-edits` to preserve available edit tables alongside the four required fields.
 
 Conversion fails on conflicting IDs and empty edits by default. To reproduce a legacy run, `--keep-last` uses the last occurrence of each query ID and checks it against the clean split. `--allow-empty-edits` preserves blank captions as empty strings. Pass the same empty-edit flag to retrieval if you use this option. No text is imputed.
+
+An existing enriched CIRR array may contain repeated query IDs and missing revisions. Use a clean, unique test1 split for the benchmark root. Inspect the duplicate and blank counts before accepting the conversion.
+
+```bash
+python -m sapgd.convert --dataset cirr --root data/CIRR \
+  --input data/enriched/cirr.json --output data/captions/cirr-converted.jsonl \
+  --keep-last --allow-empty-edits --save-edits
+python -m sapgd.check --dataset cirr --root data/CIRR \
+  --captions data/captions/cirr-converted.jsonl --allow-empty-edits
+```
 
 ## Retrieval settings
 
@@ -109,7 +121,11 @@ The reference coefficient is `1 − α − β`. The CIRR subset pass omits this 
 | `--backbone L` | `ViT-L-14` | `openai` |
 | `--backbone G` | `ViT-bigG-14` | `laion2b_s39b_b160k` |
 
+The table documents the archived implementation. CIRR and FashionIQ normalize nonzero positive increments before averaging. All benchmarks normalize the resulting direction. For the sorted shortlist the implementation takes indices strictly between the samples nearest the two cluster boundaries, using `left + 1 : right` in Python.
+
 The shortlist size follows the actual feature width of the loaded encoder, including ties at the cutoff. The archived feature matrices have 768 columns for L and 1,280 for G. The code uses the checkpoint output directly, without truncation. The images are padded to a target aspect ratio of 1.25, resized and center-cropped to 224 × 224.
+
+The manuscript describes a 1,024-dimensional G embedding. The archived G gallery and the released OpenCLIP checkpoint both use 1,280 coordinates. The code retains all 1,280.
 
 The first run reads all gallery images. Later runs reuse the `.npz` files under `.cache/sapgd/`. The cache records ordered image IDs and a preprocessing tag. Choose a new `--cache` directory if image contents change under the same IDs. Reduce `--batch-size` if image encoding exceeds device memory. The full gallery must still fit on the chosen device. Use `--device cpu` for CPU execution.
 
@@ -125,6 +141,8 @@ The package writes local files only. For hidden test labels, use the official li
 
 | Module | Responsibility |
 |:--|:--|
+| [check.py](../sapgd/check.py) | Validate split membership, caption coverage, gallery paths and rankings |
+| [provenance.py](../sapgd/provenance.py) | Record split and input hashes, guard against mismatched restarts |
 | [benchmarks.py](../sapgd/benchmarks.py) | Split readers and query alignment |
 | [generate.py](../sapgd/generate.py) | Reference descriptions, progressive abstraction and editing |
 | [convert.py](../sapgd/convert.py) | Legacy caption export |

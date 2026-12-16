@@ -17,7 +17,12 @@ from .benchmarks import (
 
 
 def convert(
-    rows: list[dict], bench: Benchmark, *, keep_last: bool = False, allow_empty: bool = False
+    rows: list[dict],
+    bench: Benchmark,
+    *,
+    keep_last: bool = False,
+    allow_empty: bool = False,
+    save_edits: bool = False,
 ):
     """Check annotation identities against a clean split before dropping extra fields."""
     records = {}
@@ -42,12 +47,23 @@ def convert(
             or (q.group and set(q.group) != set(r["img_set"]["members"]))
         ):
             raise ValueError(f"Annotation identity mismatch for query {q.id}")
+        edits = r.get("noise_fix", {})
+        if not isinstance(edits, dict):
+            raise ValueError(f"Malformed noise_fix for query {q.id}")
+        captions = []
+        for level in LEVELS:
+            entry = edits.get(level, {})
+            if not isinstance(entry, dict):
+                raise ValueError(f"Malformed edit for query {q.id} at {level}")
+            captions.append(entry.get("revised_caption", ""))
         item = {
             "id": q.id,
             "reference": ref,
             "original": [r["blip2_caption_InstructBLIP"], *r["gpt4o_5levels"]],
-            "edited": [r["noise_fix"][key].get("revised_caption", "") for key in LEVELS],
+            "edited": captions,
         }
+        if save_edits:
+            item["noise_tables"] = [edits.get(key, {}).get("noise_table") for key in LEVELS]
         validate_levels(item, allow_empty)
         result.append(item)
     return result
@@ -64,10 +80,19 @@ def main():
     parser.add_argument(
         "--allow-empty-edits", action="store_true", help="Preserve missing edits as empty strings"
     )
+    parser.add_argument(
+        "--save-edits", action="store_true", help="Keep available per-level edit records"
+    )
     args = parser.parse_args()
     bench = load_benchmark(args.dataset, args.root, args.category)
     rows = read_json(args.input)
-    items = convert(rows, bench, keep_last=args.keep_last, allow_empty=args.allow_empty_edits)
+    items = convert(
+        rows,
+        bench,
+        keep_last=args.keep_last,
+        allow_empty=args.allow_empty_edits,
+        save_edits=args.save_edits,
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as f:
         for item in items:

@@ -137,6 +137,14 @@ def test_converter_keeps_only_six_caption_pairs(tmp_path):
     with pytest.raises(ValueError, match="L-0"):
         convert([raw], bench)
     assert convert([raw], bench, allow_empty=True)[0]["edited"][-1] == ""
+    del raw["noise_fix"]["L-0"]
+    raw["noise_fix"]["full"]["noise_table"] = [{"span": "red", "reason": "change color"}]
+    with pytest.raises(ValueError, match="L-0"):
+        convert([raw], bench)
+    rich = convert([raw], bench, allow_empty=True, save_edits=True)[0]
+    assert rich["edited"][-1] == ""
+    assert rich["noise_tables"][0][0]["span"] == "red"
+    assert rich["noise_tables"][-1] is None
 
 
 def test_caption_validation_and_generation(tmp_path):

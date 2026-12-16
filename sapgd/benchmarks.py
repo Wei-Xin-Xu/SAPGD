@@ -105,6 +105,18 @@ def json_lines(path: Path) -> Iterable[dict]:
 
 def validate_levels(row: dict, allow_empty: bool = False) -> None:
     """Both arrays run from the most detailed caption to the most abstract one."""
+    if "noise_tables" in row:
+        tables = row["noise_tables"]
+        if (
+            not isinstance(tables, list)
+            or len(tables) != len(LEVELS)
+            or any(
+                t is not None
+                and (not isinstance(t, list) or any(not isinstance(entry, dict) for entry in t))
+                for t in tables
+            )
+        ):
+            raise ValueError(f"Invalid edit records for query {row.get('id')}")
     for key in ("original", "edited"):
         captions = row.get(key)
         if not isinstance(captions, list) or len(captions) != len(LEVELS):
