@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use SAPGD in your research, please cite the paper below."
+title: "SAPGD"
+type: software
+version: "0.1.0"
+repository-code: "https://github.com/Wei-Xin-Xu/SAPGD"
+license: MIT
+authors:
+  - family-names: "Xu"
+    given-names: "Weixin"
+  - family-names: "Yang"
+    given-names: "Zhenyu"
+  - family-names: "Meng"
+    given-names: "Yiping"
+  - family-names: "Wang"
+    given-names: "Bing"
+  - family-names: "Qian"
+    given-names: "Shengsheng"
+  - family-names: "Xu"
+    given-names: "Changsheng"
+preferred-citation:
+  type: article
+  title: "SAPGD: Semantic Abstraction Pyramid with Geodesic Denoising for Zero-Shot Composed Image Retrieval"
+  journal: "IEEE Transactions on Multimedia"
+  year: 2026
+  notes: "Accepted for publication on December 13, 2026."
+  authors:
+    - family-names: "Xu"
+      given-names: "Weixin"
+    - family-names: "Yang"
+      given-names: "Zhenyu"
+    - family-names: "Meng"
+      given-names: "Yiping"
+    - family-names: "Wang"
+      given-names: "Bing"
+    - family-names: "Qian"
+      given-names: "Shengsheng"
+    - family-names: "Xu"
+      given-names: "Changsheng"
