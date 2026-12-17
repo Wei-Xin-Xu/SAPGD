@@ -4,8 +4,8 @@
 <p align="center">
   <a href="#news">📰 News</a> ·
   <a href="#overview">🔎 Overview</a> ·
+  <a href="#data">📦 Data</a> ·
   <a href="#results">📊 Results</a> ·
-  <a href="data/README.md">📦 Data</a> ·
   <a href="#getting-started">🚀 Getting Started</a> ·
   <a href="#build-the-caption-pyramid">📝 Captioning</a> ·
   <a href="#run-retrieval">🔍 Retrieval</a> ·
@@ -15,7 +15,7 @@
 
 ## News
 
-- **December 17, 2026** · Released [caption pyramids and verified predictions](data/README.md) with a [step-by-step retrieval guide](#getting-started).
+- **December 17, 2026** · Released [submission files and six-level captions](#data) with a [step-by-step retrieval guide](#getting-started).
 - **December 13, 2026** · 🎉 SAPGD has been accepted for publication in **IEEE Transactions on Multimedia (TMM)**.
 
 ## Overview
@@ -32,13 +32,21 @@ Given a reference image and an edit such as *“has more boxes and they are on t
 
 The repository includes caption generation, conversion of existing annotations, retrieval, benchmark writers, and offline tests. The [reproduction guide](docs/reproduction.md) explains the data layout, prompts, hyperparameters and evaluation protocols.
 
+## Data
+
+| Files | Location |
+|:--|:--|
+| CIRCO and CIRR submissions | [`data/predictions/`](data/predictions/) · [JSON files by dataset and backbone](data/README.md#submission-files) |
+| Six original captions per query | [`data/captions/`](data/captions/) · `original` in each JSONL record |
+| Edited captions at each level | [`data/captions/`](data/captions/) · `edited` in the same record |
+
+The [caption files for CIRCO, CIRR and FashionIQ](data/README.md#caption-pyramids) pair `original[i]` with `edited[i]` in the order `full`, `L-4`, `L-3`, `L-2`, `L-1`, `L-0`.
+
 ## Results
 
-Tables I and II of the accepted manuscript report the following percentages. See the [file-by-file verification notes](data/README.md) for the official responses and the provenance of each released ranking.
+Tables I and II of the paper report the following percentages.
 
 ### CIRCO test
-
-The official evaluator reproduced all four scores for each archived file. Download the predictions for [ViT-L/14](data/predictions/circo-vit-l-14.json) or [ViT-G/14](data/predictions/circo-vit-g-14.json).
 
 | Backbone | mAP@5 | mAP@10 | mAP@25 | mAP@50 |
 |:--|--:|--:|--:|--:|
@@ -47,8 +55,6 @@ The official evaluator reproduced all four scores for each archived file. Downlo
 
 ### CIRR test
 
-[Download verified CIRR rankings](data/README.md#cirr-test1). For ViT-G/14, use the [combined JSONL](data/predictions/cirr-vit-g-14.jsonl) for analysis or submit the [full](data/predictions/cirr-vit-g-14-recall.json) and [subset](data/predictions/cirr-vit-g-14-recall_subset.json) JSON files separately. Both rankings were rebuilt from the [six-level captions](data/captions/cirr-test1.jsonl) and checked on the official evaluator.
-
 | Backbone | R@1 | R@5 | R@10 | R@50 | Subset R@1 | Subset R@2 | Subset R@3 |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | ViT-L/14 | 30.07 | 61.06 | 73.06 | 91.21 | 67.08 | 84.96 | 93.37 |
@@ -56,7 +62,7 @@ The official evaluator reproduced all four scores for each archived file. Downlo
 
 ### FashionIQ validation
 
-Each pair gives Recall@10 and Recall@50. The average weights all three categories equally. Download [shirt](data/captions/fashioniq-shirt-val.jsonl), [dress](data/captions/fashioniq-dress-val.jsonl) and [toptee](data/captions/fashioniq-toptee-val.jsonl) captions. See the [hit counts and tie handling](data/README.md#fashioniq-validation) for both backbones.
+Each pair gives Recall@10 and Recall@50. The average weights all three categories equally.
 
 | Backbone | Shirt | Dress | Toptee | Average |
 |:--|:--:|:--:|:--:|:--:|
@@ -69,7 +75,7 @@ Choose your starting point.
 
 | What you have | Where to start | What you need |
 |:--|:--|:--|
-| A reported score to check | [Verified submissions](data/README.md) | Download the corresponding JSON and use the official evaluator. No model is needed. |
+| CIRCO or CIRR predictions | [Submission files](data/README.md#submission-files) | Upload the JSON files for your backbone to the [benchmark evaluator](#evaluation). |
 | Six original and six edited captions per query | [Prepare the split](#prepare-the-split), then [run retrieval](#run-retrieval) | Official images and annotations, caption JSONL and OpenCLIP |
 | Original images and edit instructions | [Build the caption pyramid](#build-the-caption-pyramid) | InstructBLIP for reference captions and a language model for abstraction and editing |
 | Enriched annotations from an earlier run | [Convert existing annotations](docs/reproduction.md#convert-existing-annotations) | Official split and enriched JSON array |
@@ -193,13 +199,13 @@ Both generation commands resume completed records. Keep the adjacent `.run.json`
 
 ### 3. Validate the input and choose a backbone
 
-If you generated captions above, skip the next code block and keep `CAPTIONS` as set. To use an existing file, set `CAPTIONS` to its path. The [data guide](data/README.md) lists the available files and their verification status. For a released split, the file name follows the split tag.
+If you generated captions above, keep `CAPTIONS` as set and skip the next block. To use the [released captions](data/README.md#caption-pyramids), select the file for your split.
 
 ```bash
 CAPTIONS="data/captions/$TAG.jsonl"
 ```
 
-The historical files may contain blank edits. Use `--allow-empty-edits` only when reproducing those files. For new outputs, keep strict validation. The example below uses the clean defaults and enables the flag for the archived inputs.
+Use `--allow-empty-edits` for the supplied CIRCO and CIRR files. For FashionIQ and newly generated captions, use the default settings.
 
 ```bash
 EXTRA=()
@@ -231,14 +237,14 @@ Change `BACKBONE` to `G` and repeat the retrieval command for the larger model. 
 
 Run the block for your benchmark. Only the ranking JSON files go to the official evaluators. Keep captions, model settings and run records locally.
 
-**CIRCO test** · Verify the 800 lists of 50 image IDs. Submit `circo-test.json` at the [official evaluator](https://circo.micc.unifi.it/evaluation) and read mAP@5, 10, 25 and 50 from the email receipt.
+**CIRCO test** · Submit `circo-test.json` at the [official evaluator](https://circo.micc.unifi.it/evaluation) and read mAP@5, 10, 25 and 50 from the email receipt.
 
 ```bash
 python -m sapgd.check --dataset circo --root data/CIRCO \
   --predictions "$RUN/$BACKBONE/circo-test.json"
 ```
 
-**CIRR test1** · Validate the full and subset rankings, then submit each JSON separately to [CIRR](https://cirr.zheyuanliu.me/evaluate). The full pass includes the reference feature. The subset pass omits that term and returns three members of the query group. The reference image is excluded from both results.
+**CIRR test1** · Submit the full and subset JSON files separately to [CIRR](https://cirr.zheyuanliu.me/evaluate). The full pass includes the reference feature. The subset pass omits that term and returns three members of the query group. The reference image is excluded from both results.
 
 ```bash
 python -m sapgd.check --dataset cirr --root data/CIRR \
@@ -246,7 +252,7 @@ python -m sapgd.check --dataset cirr --root data/CIRR \
                 "$RUN/$BACKBONE/cirr-recall_subset.json"
 ```
 
-The same command in step 4 also writes `cirr-rankings.jsonl`. Match its `id` with the caption file to inspect a query, the six pairs of captions and both rankings. For example, run the following from the repository root to read the first pair in the released G file.
+Step 4 also writes `cirr-rankings.jsonl` for local analysis. This example uses the [ViT-G/14 JSONL](data/predictions/cirr-vit-g-14.jsonl) and the [CIRR captions](data/captions/cirr-test1.jsonl) to display all six caption pairs and both rankings for one query.
 
 ```bash
 python - <<'PY'
@@ -267,7 +273,7 @@ print(result["recall"][:5], result["recall_subset"])
 PY
 ```
 
-**FashionIQ validation** · Each retrieval writes `fashioniq-<category>-rankings.json` and `fashioniq-<category>-metrics.json`. Compute the unweighted category means after running shirt, dress and toptee with the same backbone. The command averages full-precision Recall@10 and Recall@50 before rounding. Preserve the gallery order and use the full CPU distance sort. Ties at rank 10 can affect dress scores on different platforms.
+**FashionIQ validation** · Each retrieval writes `fashioniq-<category>-rankings.json` and `fashioniq-<category>-metrics.json`. Compute the unweighted category means after running shirt, dress and toptee with the same backbone. The command averages full-precision Recall@10 and Recall@50 before rounding.
 
 ```bash
 python -m sapgd.fashioniq "$RUN/$BACKBONE"

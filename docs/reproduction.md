@@ -28,7 +28,7 @@ data/
     └── fashioniq-<category>-val.jsonl
 ```
 
-The split maps determine the gallery. Each CIRR image path is relative to the CIRR root. The FashionIQ loader expects PNG files. Check the [caption inventory](../data/README.md#caption-pyramids) for available files. The tree shows expected input paths for all benchmarks. To use them, go directly to the [retrieval commands](../README.md#getting-started). For CIRCO and CIRR, keep `--allow-empty-edits` to preserve the blank edits in the archive. The two optional workflows below write to separate paths so you can compare new captions with the archived files.
+The split maps determine the gallery. Each CIRR image path is relative to the CIRR root. FashionIQ expects PNG images. See [submission files](../data/README.md#submission-files) and [six-level captions](../data/README.md#caption-pyramids) for the files included in this repository. To use the captions, go to [Run retrieval](../README.md#run-retrieval). Pass `--allow-empty-edits` for CIRCO and CIRR.
 
 ### Caption format
 
@@ -90,7 +90,7 @@ python -m sapgd.convert --dataset circo --root data/CIRCO \
   --input data/enriched/circo.json --output data/captions/circo-converted.jsonl --save-edits
 ```
 
-Each enriched row must retain the native query fields and supply `blip2_caption_InstructBLIP`, `gpt4o_5levels` and `noise_fix`. For each level, `noise_fix[level]["revised_caption"]` holds the edited caption. The converter verifies the reference, requested edit, and any group or target against the official split. Use `--save-edits` to preserve available edit tables alongside the four required fields.
+Each enriched row must retain the native query fields and supply `blip2_caption_InstructBLIP`, `gpt4o_5levels` and `noise_fix`. For each level, `noise_fix[level]["revised_caption"]` holds the edited caption. The reference, edit instruction, group and target must match the official split where applicable. Use `--save-edits` to preserve available edit tables alongside the four required fields.
 
 Conversion fails on conflicting IDs and empty edits by default. To reproduce a legacy run, `--keep-last` uses the last occurrence of each query ID and checks it against the clean split. `--allow-empty-edits` preserves blank captions as empty strings. Pass the same empty-edit flag to retrieval if you use this option. No text is imputed.
 
@@ -121,11 +121,9 @@ The reference coefficient is `1 − α − β`. The CIRR subset pass omits this 
 | `--backbone L` | `ViT-L-14` | `openai` |
 | `--backbone G` | `ViT-bigG-14` | `laion2b_s39b_b160k` |
 
-The table documents the archived implementation. CIRR and FashionIQ normalize nonzero positive increments before averaging. All benchmarks normalize the resulting direction. For the sorted shortlist the implementation takes indices strictly between the samples nearest the two cluster boundaries, using `left + 1 : right` in Python.
+CIRR and FashionIQ normalize nonzero positive increments before averaging. All benchmarks normalize the resulting direction. For the sorted shortlist the implementation takes indices strictly between the samples nearest the two cluster boundaries, using `left + 1 : right` in Python.
 
-The shortlist size follows the actual feature width of the loaded encoder, including ties at the cutoff. The archived feature matrices have 768 columns for L and 1,280 for G. The code uses the checkpoint output directly, without truncation. The images are padded to a target aspect ratio of 1.25, resized and center-cropped to 224 × 224.
-
-The manuscript describes a 1,024-dimensional G embedding. The archived G gallery and the released OpenCLIP checkpoint both use 1,280 coordinates. The code retains all 1,280.
+The shortlist size follows the actual feature width of the loaded encoder, including ties at the cutoff. The output width is 768 for L and 1,280 for G. The code uses the checkpoint output directly, without truncation. The images are padded to a target aspect ratio of 1.25, resized and center-cropped to 224 × 224.
 
 The first run reads all gallery images. Later runs reuse the `.npz` files under `.cache/sapgd/`. The cache records ordered image IDs and a preprocessing tag. Choose a new `--cache` directory if image contents change under the same IDs. Reduce `--batch-size` if image encoding exceeds device memory. The full gallery must still fit on the chosen device. Use `--device cpu` for CPU execution.
 
@@ -133,9 +131,9 @@ The first run reads all gallery images. Later runs reuse the `.npz` files under 
 
 - **CIRCO test** has 800 queries. The output is one JSON object mapping query IDs to 50 ranked image IDs each. The 220-query validation split is separate.
 - **CIRR test1** has 4,148 pairs. The full-gallery file contains 50 image IDs per pair. The subset file contains 3. The files have different `metric` fields and both use `version` equal to `rc2`.
-- **FashionIQ validation** has 2,038 shirt, 2,017 dress and 1,961 toptee queries. For each cutoff, take the arithmetic mean of the three category recalls. Run `python -m sapgd.fashioniq outputs/L` after all three categories have finished to average before rounding. For a comparison with the main table, preserve the validation gallery order. The archived script used the full CPU distance sort. See [the exact hit counts and tied queries](../data/README.md#fashioniq-validation).
+- **FashionIQ validation** has 2,038 shirt, 2,017 dress and 1,961 toptee queries. For each cutoff, take the arithmetic mean of the three category recalls. Run `python -m sapgd.fashioniq outputs/L` after all three categories have finished to average before rounding. Preserve the gallery order when sorting all distances on CPU.
 
-The package writes local files only. For hidden test labels, use the official links in the [evaluation table](../README.md#evaluation). Upload the prediction JSON files only. The caption JSONL files are inputs to retrieval.
+See the [evaluation instructions](../README.md#evaluation) for submission commands and benchmark links.
 
 ## Code map
 
